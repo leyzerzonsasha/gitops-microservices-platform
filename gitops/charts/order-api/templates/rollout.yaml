@@ -1,0 +1,79 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: order-api
+  labels:
+    app.kubernetes.io/name: order-api
+spec:
+  replicas: {{ .Values.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: order-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: order-api
+    spec:
+      containers:
+        - name: order-api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: APP_VERSION
+              value: {{ .Values.env.appVersion | quote }}
+            - name: GIT_SHA
+              value: {{ .Values.env.gitSha | quote }}
+            - name: ENV_NAME
+              value: {{ .Values.env.envName | quote }}
+            - name: CHAOS_ERROR_RATE
+              value: {{ .Values.env.chaosErrorRate | quote }}
+            - name: CHAOS_LATENCY_MS
+              value: {{ .Values.env.chaosLatencyMs | quote }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+  strategy:
+    canary:
+      canaryService: order-api-canary
+      stableService: order-api-stable
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: order-api-route
+            namespace: {{ .Release.Namespace }}
+      steps:
+        - setWeight: 20
+        - pause: { duration: 20s }
+        - analysis:
+            templates:
+              - templateName: order-api-error-rate
+        - setWeight: 50
+        - pause: { duration: 20s }
+        - analysis:
+            templates:
+              - templateName: order-api-error-rate

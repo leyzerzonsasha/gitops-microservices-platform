@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: order-api
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/leyzerzonsasha/gitops-microservices-platform.git
+      targetRevision: main
+      path: gitops/charts/order-api
+      helm:
+        releaseName: order-api
+        valueFiles:
+          - $values/gitops/overlays/local/values.yaml
+    - repoURL: https://github.com/leyzerzonsasha/gitops-microservices-platform.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: order-api
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      jqPathExpressions:
+        - .spec.rules[].backendRefs[].weight
+    - group: ""
+      kind: Service
+      jqPathExpressions:
+        - .spec.selector
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true

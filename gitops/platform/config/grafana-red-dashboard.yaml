@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: order-api-red-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  order-api-red.json: |
+    {
+      "uid": "order-api-red",
+      "title": "Order API - RED & Canary Rollout",
+      "tags": ["gitops", "canary", "red"],
+      "timezone": "browser",
+      "refresh": "5s",
+      "time": { "from": "now-15m", "to": "now" },
+      "schemaVersion": 39,
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "Request Rate (RPS) - Stable vs Canary",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (service, version) (rate(http_requests_total{namespace=\"order-api\"}[1m]))",
+              "legendFormat": "{{service}} (v{{version}})"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "5xx Error Rate (%) - 5% Auto-Rollback Threshold",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "red", "value": 5 }
+                ]
+              },
+              "custom": {
+                "thresholdsStyle": { "mode": "line+area" }
+              }
+            }
+          },
+          "targets": [
+            {
+              "expr": "100 * ((sum by (service) (rate(http_requests_total{namespace=\"order-api\",status=~\"5..\"}[1m])) or (sum by (service) (rate(http_requests_total{namespace=\"order-api\"}[1m])) * 0)) / clamp_min(sum by (service) (rate(http_requests_total{namespace=\"order-api\"}[1m])), 0.0001))",
+              "legendFormat": "{{service}} 5xx %"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "P95 Request Latency (ms)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "ms" } },
+          "targets": [
+            {
+              "expr": "1000 * histogram_quantile(0.95, sum by (le, service) (rate(http_request_duration_seconds_bucket{namespace=\"order-api\"}[1m])))",
+              "legendFormat": "{{service}} p95"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Responses by HTTP Status Code",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (status, version) (rate(http_requests_total{namespace=\"order-api\"}[1m]))",
+              "legendFormat": "HTTP {{status}} (v{{version}})"
+            }
+          ]
+        }
+      ]
+    }

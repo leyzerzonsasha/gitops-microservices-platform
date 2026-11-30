@@ -1,0 +1,28 @@
+replicas: 2
+
+image:
+  repository: ghcr.io/leyzerzonsasha/gitops-microservices-platform/order-api
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+env:
+  appVersion: "0.1.0"
+  gitSha: "local-v1"
+  envName: "local"
+  chaosErrorRate: "0.0"
+  chaosLatencyMs: "0"
+
+gateway:
+  name: platform-gateway
+  namespace: envoy-gateway-system
+
+prometheus:
+  address: http://kps-prometheus.monitoring.svc.cluster.local:9090
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 192Mi

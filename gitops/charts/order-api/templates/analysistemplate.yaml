@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: order-api-error-rate
+spec:
+  metrics:
+    - name: canary-5xx-error-rate
+      interval: 15s
+      count: 3
+      failureLimit: 1
+      successCondition: len(result) == 0 || result[0] <= 0.05
+      provider:
+        prometheus:
+          address: {{ .Values.prometheus.address }}
+          query: |
+            (
+              sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",service="order-api-canary",status=~"5.."}[1m]))
+              or vector(0)
+            )
+            /
+            (
+              (sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",service="order-api-canary"}[1m])) > 0)
+              or vector(1)
+            )
